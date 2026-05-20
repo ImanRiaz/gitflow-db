@@ -1,0 +1,100 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int          @id @default(autoincrement())
+  username     String       @unique
+  email        String       @unique
+  password     String
+  repositories Repository[]
+  commits      Commit[]
+  comments     Comment[]
+  createdAt    DateTime     @default(now())
+}
+
+model Repository {
+  id          Int        @id @default(autoincrement())
+  name        String
+  description String?
+  isPrivate   Boolean    @default(false)
+  ownerId     Int
+  owner       User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  branches    Branch[]
+  files       RepoFile[]
+  commits     Commit[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model Branch {
+  id             Int        @id @default(autoincrement())
+  name           String
+  repoId         Int
+  repository     Repository @relation(fields: [repoId], references: [id], onDelete: Cascade)
+  latestCommitId Int?
+  latestCommit   Commit?    @relation("BranchLatestCommit", fields: [latestCommitId], references: [id], onDelete: SetNull)
+  commits        Commit[]   @relation("BranchCommits")
+  createdAt      DateTime   @default(now())
+}
+
+model RepoFile {
+  id               Int          @id @default(autoincrement())
+  name             String
+  path             String       @default("/")
+  repoId           Int
+  repository       Repository   @relation(fields: [repoId], references: [id], onDelete: Cascade)
+  currentVersionId Int?         @unique
+  currentVersion   FileVersion? @relation("CurrentVersion", fields: [currentVersionId], references: [id], onDelete: SetNull)
+  versions         FileVersion[] @relation("FileVersions")
+  comments         Comment[]
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+}
+
+model FileVersion {
+  id            Int       @id @default(autoincrement())
+  fileId        Int
+  file          RepoFile  @relation("FileVersions", fields: [fileId], references: [id], onDelete: Cascade)
+  content       String    @db.LongText
+  commitId      Int?
+  commit        Commit?   @relation(fields: [commitId], references: [id], onDelete: Cascade)
+  versionNumber Int
+  isCurrentFor  RepoFile? @relation("CurrentVersion")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Commit {
+  id                Int           @id @default(autoincrement())
+  message           String
+  description       String?
+  repoId            Int
+  repository        Repository    @relation(fields: [repoId], references: [id], onDelete: Cascade)
+  branchId          Int?
+  branch            Branch?       @relation("BranchCommits", fields: [branchId], references: [id], onDelete: SetNull)
+  authorId          Int
+  author            User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  latestForBranches Branch[]      @relation("BranchLatestCommit")
+  fileVersions      FileVersion[]
+  createdAt         DateTime      @default(now())
+}
+
+model Comment {
+  id         Int      @id @default(autoincrement())
+  content    String
+  lineNumber Int?
+  fileId     Int
+  file       RepoFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+}
